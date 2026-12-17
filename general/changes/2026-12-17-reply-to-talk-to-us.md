@@ -153,6 +153,10 @@ Connector test, 2026-12-17 (Andrea: "Try connector first"), `manage_marketing_em
 - 615236201386 (FE FY27Q3 | Email | Personal Agents Hackathon in San Francisco 11.20 | Email 1 | Version B, state AUTOMATED_AB_VARIANT): rejected. Error: "Email 615236201386 cannot be modified because it is in state 'AUTOMATED_AB_VARIANT'. Only draft emails can be modified."
 - 615236139132 (FE FY27Q3 | Email | Personal Agents Hackathon in San Francisco 11.20 | Email 1, state AUTOMATED_AB): rejected. Error: "Email 615236139132 cannot be modified because it is in state 'AUTOMATED_AB'. Only draft emails can be modified."
 
+API test, 2026-12-17, HubSpot service key, `PATCH /marketing/v3/emails/230582542999` (content ID of 615236201386, FE FY27Q3 | Email | Personal Agents Hackathon in San Francisco 11.20 | Email 1 | Version B), run by Andrea in her terminal with `hubspot_reply_to.py set`: rejected, HTTP 400. HubSpot's message: "Cannot directly update a published email, state=%s. To update the email use PATCH \"{emailId}/draft\" to update the draft and then POST \"{emailId}/publish\" to publish the draft." Read back after: replyTo still `team@singlestore.com`, fromName unchanged. Result: NOT changed.
+
+HubSpot's own route for published emails is therefore draft, then publish. Not verified: whether it works for A/B master and variant emails (state AUTOMATED_AB, AUTOMATED_AB_VARIANT), whether a draft exists already on any of the 74 records (publishing it would publish unrelated unpublished edits), and what publishing does to a live A/B test. No attempt made yet.
+
 Read back after the first rejection: 615236201386 still shows `team@singlestore.com`. Both states are the only states among the 74 records, so the connector is expected to reject all 74. Not verified for the other 72: no write was attempted on them.
 
 ## 5. Verified
