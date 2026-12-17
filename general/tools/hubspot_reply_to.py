@@ -1,52 +1,116 @@
 #!/usr/bin/env python3
-"""GEB-600: read or set the reply-to of one HubSpot marketing email (account 47947183).
+"""GEB-600: read or change the reply-to of one HubSpot marketing email (account 47947183).
 
 Usage:
-  python3 hubspot_reply_to.py get <emailId>
-  python3 hubspot_reply_to.py set <emailId> <replyTo>
+  python3 hubspot_reply_to.py get <emailId>                 read the live email (read-only)
+  python3 hubspot_reply_to.py check <emailId>               compare draft and live (read-only)
+  python3 hubspot_reply_to.py set <emailId> <replyTo>       direct update (HubSpot rejects it on published emails)
+  python3 hubspot_reply_to.py publish-set <emailId> <replyTo>
+        draft -> change only replyTo -> ask YES -> publish -> read back and compare
 
 <emailId> is the content ID (the number in the HubSpot email URL, hs_origin_asset_id),
-not the CRM object ID.
-The key is read from the environment variable HUBSPOT_SERVICE_KEY. It is never printed.
-`set` reads the email first, sends the same `from` block with only replyTo changed,
-reads it back, and reports the HubSpot response as is (a rejection is shown, not hidden).
+not the CRM object ID. The key is read from HUBSPOT_SERVICE_KEY and never printed.
+publish-set stops before changing anything if a draft with other edits already exists.
+A snapshot of the live email before the change is saved to ~/hubspot-reply-to-snapshots/
+(outside the repo: it contains email content).
 """
 import json, os, sys, urllib.request, urllib.error
 
-BASE = "https://api.hubapi.com/marketing/v3/emails"
+HOST = "https://api.hubapi.com"
+V3 = "/marketing/v3/emails"
+V26 = "/marketing/emails/2026-09"
+VOLATILE = {"updatedAt", "updated", "publishedAt", "publishDate", "publishedByName",
+            "updatedById", "createdAt", "createdById", "currentState", "state", "stats",
+            "archivedAt", "isPublished", "publishedAt", "lastUpdated"}
 
-def call(method, email_id, body=None):
+def call(method, path, body=None):
     key = os.environ.get("HUBSPOT_SERVICE_KEY")
     if not key:
         sys.exit("HUBSPOT_SERVICE_KEY is not set")
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(f"{BASE}/{email_id}", data=data, method=method,
+    req = urllib.request.Request(HOST + path, data=data, method=method,
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req) as r:
-            return r.status, json.load(r)
+            raw = r.read().decode()
+            return r.status, (json.loads(raw) if raw else None)
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()
 
-def summary(email):
-    return {k: email.get(k) for k in ("id", "name", "state", "from")}
+def call_either(method, suffix, eid, body=None):
+    """Try the v3 path, then the 2026-09 path if v3 says 404."""
+    s, r = call(method, f"{V3}/{eid}{suffix}", body)
+    if s == 404:
+        s2, r2 = call(method, f"{V26}/{eid}{suffix}", body)
+        return s2, r2, V26
+    return s, r, V3
+
+def show(x):
+    return json.dumps(x)[:600] if not isinstance(x, str) else x[:600]
+
+def summary(e):
+    return {k: e.get(k) for k in ("id", "name", "state", "from")}
+
+def diff_keys(a, b, ignore=()):
+    keys = (set(a) | set(b)) - VOLATILE - set(ignore)
+    return sorted(k for k in keys if a.get(k) != b.get(k))
+
+def get_live(eid):
+    s, r = call("GET", f"{V3}/{eid}")
+    if s != 200 or not isinstance(r, dict):
+        sys.exit(f"GET live failed: {s} {show(r)}")
+    return r
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("get", "set"):
+    a = sys.argv
+    if len(a) < 3 or a[1] not in ("get", "check", "set", "publish-set"):
         sys.exit(__doc__)
-    cmd, eid = sys.argv[1], sys.argv[2]
-    status, before = call("GET", eid)
-    print("GET before:", status, json.dumps(summary(before) if isinstance(before, dict) else before))
-    if cmd == "get" or not isinstance(before, dict):
+    cmd, eid = a[1], a[2]
+    live = get_live(eid)
+    print("LIVE:", show(summary(live)))
+    if cmd == "get":
         return
-    new = sys.argv[3]
-    frm = dict(before.get("from") or {})
-    frm["replyTo"] = new
-    status, resp = call("PATCH", eid, {"from": frm})
-    print("PATCH:", status, json.dumps(summary(resp) if isinstance(resp, dict) else resp))
-    status, after = call("GET", eid)
-    print("GET after:", status, json.dumps(summary(after) if isinstance(after, dict) else after))
-    ok = isinstance(after, dict) and (after.get("from") or {}).get("replyTo") == new
+    if cmd == "set":
+        frm = dict(live.get("from") or {}); frm["replyTo"] = a[3]
+        s, r = call("PATCH", f"{V3}/{eid}", {"from": frm})
+        print("PATCH:", s, show(r))
+        return
+    s, draft, base = call_either("GET", "/draft", eid)
+    print("GET draft:", s, "(path " + base + ")" if s == 200 else show(draft))
+    if s != 200 or not isinstance(draft, dict):
+        sys.exit("Could not read the draft. Nothing changed.")
+    d = diff_keys(live, draft)
+    print("Fields where draft differs from live:", d if d else "none (no pending edits)")
+    if cmd == "check":
+        return
+    new = a[3]
+    if d:
+        sys.exit("STOP: a draft with other edits exists. Publishing would push them live. Nothing changed.")
+    os.makedirs(os.path.expanduser("~/hubspot-reply-to-snapshots"), exist_ok=True)
+    snap = os.path.expanduser(f"~/hubspot-reply-to-snapshots/{eid}-before.json")
+    json.dump(live, open(snap, "w"), indent=1)
+    print("Snapshot saved:", snap)
+    frm = dict(live.get("from") or {}); frm["replyTo"] = new
+    print(f"About to: set draft from.replyTo {live.get('from',{}).get('replyTo')} -> {new}, then PUBLISH email {eid} ({live.get('name')}).")
+    if input("Type YES to continue: ").strip() != "YES":
+        sys.exit("Cancelled. Nothing changed.")
+    s, r, base = call_either("PATCH", "/draft", eid, {"from": frm})
+    print("PATCH draft:", s, show(r) if s != 200 else "ok")
+    if s != 200:
+        sys.exit("Draft update failed. Nothing published.")
+    s, d2, _ = call_either("GET", "/draft", eid)
+    other = diff_keys(live, d2, ignore=("from",)) if isinstance(d2, dict) else ["unreadable"]
+    rt = (d2.get("from") or {}).get("replyTo") if isinstance(d2, dict) else None
+    print("Draft replyTo:", rt, "| other fields differing from live:", other if other else "none")
+    if rt != new or other:
+        sys.exit("STOP: draft is not exactly the intended change. Not published. (Draft remains; reset it with POST .../draft/reset.)")
+    s, r, _ = call_either("POST", "/publish", eid)
+    print("PUBLISH:", s, show(r) if s not in (200, 204) else "ok")
+    after = get_live(eid)
+    print("LIVE after:", show(summary(after)))
+    changed = diff_keys(live, after, ignore=("from",))
+    ok = (after.get("from") or {}).get("replyTo") == new
+    print("Other fields that differ after publish:", changed if changed else "none")
     print("RESULT:", "changed" if ok else "NOT changed")
 
 main()
