@@ -157,6 +157,14 @@ API test, 2026-12-17, HubSpot service key, `PATCH /marketing/v3/emails/230582542
 
 HubSpot's own route for published emails is therefore draft, then publish. Not verified: whether it works for A/B master and variant emails (state AUTOMATED_AB, AUTOMATED_AB_VARIANT), whether a draft exists already on any of the 74 records (publishing it would publish unrelated unpublished edits), and what publishing does to a live A/B test. No attempt made yet.
 
+Draft-then-publish test, 2026-12-17, run by Andrea in her terminal (`hubspot_reply_to.py publish-set`, she typed YES) on 230457117209 (NU FY27Q4 | Email | Trial sign-up nurture Campaign | Day 30 note | Basic check-in | Version B, CRM object 614810213032):
+- Draft check before: no pending edits (draft and live equal apart from three internal campaign-id fields the draft read leaves null).
+- `PATCH` draft: 200. The draft now holds `from.replyTo` = `talk-to-us@singlestore.com`, and no other field differs from live.
+- Publish: HTTP 403 MISSING_SCOPES. HubSpot: "This app hasn't been granted all required scopes". Required: `transactional-email` or `marketing-email` (`requiredGranularScopes`). The service key has `marketing.email.write` and `marketing.email.read`, which do not cover publish.
+- Live email after: replyTo still `team@singlestore.com`, no other field changed. Result: NOT changed.
+- Left behind: an unpublished draft with the new reply-to on this email. Not published, so live sends are unaffected. Not verified: how HubSpot shows this draft in the app, or whether someone editing the email there would publish it.
+- Pre-change snapshot of the live email: `~/hubspot-reply-to-snapshots/230457117209-before.json` on Andrea's Mac (not in the repo).
+
 Read back after the first rejection: 615236201386 still shows `team@singlestore.com`. Both states are the only states among the 74 records, so the connector is expected to reject all 74. Not verified for the other 72: no write was attempted on them.
 
 ## 5. Verified
