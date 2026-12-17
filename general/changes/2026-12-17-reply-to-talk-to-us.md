@@ -147,7 +147,7 @@ Pending. Andrea's yes, quoted with date, goes here once the pull request is revi
 
 ## 4. Done
 
-Nothing changed in HubSpot yet.
+One change reached HubSpot: reply-to on content ID 230457117209 (see the second publish-set run below). The API route was then stopped; the rest is being done by hand in the HubSpot app (Andrea, 2026-12-17: "I will just update the reply to in the trial nurture campaigns manually").
 
 Connector test, 2026-12-17 (Andrea: "Try connector first"), `manage_marketing_email` UPDATE with `replyToEmail` = `talk-to-us@singlestore.com`, one record per state:
 - 615236201386 (FE FY27Q3 | Email | Personal Agents Hackathon in San Francisco 11.20 | Email 1 | Version B, state AUTOMATED_AB_VARIANT): rejected. Error: "Email 615236201386 cannot be modified because it is in state 'AUTOMATED_AB_VARIANT'. Only draft emails can be modified."
@@ -165,8 +165,17 @@ Draft-then-publish test, 2026-12-17, run by Andrea in her terminal (`hubspot_rep
 - Left behind: an unpublished draft with the new reply-to on this email. Not published, so live sends are unaffected. Not verified: how HubSpot shows this draft in the app, or whether someone editing the email there would publish it.
 - Pre-change snapshot of the live email: `~/hubspot-reply-to-snapshots/230457117209-before.json` on Andrea's Mac (not in the repo).
 
+Second `publish-set` run on 230457117209, 2026-12-17 16:02, after Andrea added the `marketing-email` scope to the service key (she typed YES):
+- The script accepted the leftover draft (it held only the intended reply-to). Draft `PATCH`: 200.
+- Publish: HTTP 400, "Can only publish AB master, abStatus is: automated_variant". Publish does not work on Version B variants.
+- Live email after: `from.replyTo` = `talk-to-us@singlestore.com`. The draft write went straight to the live record for this variant. The HubSpot connector (`GET_EMAIL_DETAILS`) also shows `talk-to-us@singlestore.com`.
+- Side effect, read from `~/hubspot-reply-to-snapshots/230457117209-before.json` vs `-live-now.json`: `content.flexAreas.main.sections` was filled before and is empty now (`flexAreas.main` = `{}`); `boxed` and `isSingleColumnFullWidth` are null. The two widgets (`module-0-0-0`, `module-1-0-0`) are still in `content.widgets`. `updatedAt` 2026-12-17T16:02:15Z, `updatedById` 107658131 (the service-key user).
+- Connector `PREVIEW_CONTENT` of 614810213032 renders the full body, signature and footer. Not verified: whether the preview reads live or draft, and whether recipients get the body.
+- Not explained: why a reply-to-only draft update emptied the live section list.
+- Conclusion: the API route changes more than the reply-to on Version B emails. Not used on the other 73 records.
+
 Read back after the first rejection: 615236201386 still shows `team@singlestore.com`. Both states are the only states among the 74 records, so the connector is expected to reject all 74. Not verified for the other 72: no write was attempted on them.
 
 ## 5. Verified
 
-Not verified yet.
+Only 230457117209 was changed through the API; its body layout needs a check in the HubSpot app (https://app.hubspot.com/email/47947183/edit/230457117209). The other 73 records: Andrea updates the trial nurture ones by hand; read-back is still to do through the connector (`GET_EMAIL_DETAILS`).
