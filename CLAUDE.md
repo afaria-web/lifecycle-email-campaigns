@@ -6,14 +6,14 @@ Set up Dec 17, 2026, copying the process of `afaria-web/my-skills` (`/Users/afar
 
 ## Decisions (Andrea, Dec 17, 2026)
 
-- Repo: new public GitHub repo, local root is this folder.
+- Repo: public, https://github.com/afaria-web/lifecycle-email-campaigns, local root is this folder.
 - Scope: new changes only. Existing `GEB-...` campaign folders in `/Users/afaria/claude-code/lifecycle-ops` stay where they are. A campaign gets a folder here the first time it has a change.
 - Pull requests: for live changes only (publishing, turning on workflows, segment, property, list and contact changes, imports). Drafts are recorded in a change file without a pull request.
 - Roles: see below.
 
 ## Roles
 
-- **Control session** (the session that started "Email Campaigns_General Development and Updates"): reviews pull requests with Andrea, merges on her yes, tags. It doesn't make HubSpot changes.
+- **Control session** ("GH_Email campaigns development"): reviews pull requests with Andrea, merges on her yes, tags. It doesn't make HubSpot changes.
 - **"Email Campaigns_General Development and Updates"**: cross-campaign work (shared templates, process changes, fixes across campaigns).
 - **Each campaign's Session 00** (from the `email-campaign-setup` skill): changes to its own campaign, recorded in this repo.
 
