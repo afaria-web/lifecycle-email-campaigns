@@ -1,0 +1,9 @@
+# macOS
+.DS_Store
+
+# worktrees
+.claude/worktrees/
+
+# data exports (repo is public)
+*.csv
+*.xlsx
