@@ -51,7 +51,19 @@ def show(x):
 def summary(e):
     return {k: e.get(k) for k in ("id", "name", "state", "from")}
 
+def clean(v):
+    """Drop null values so 'key: null' and 'key missing' compare equal."""
+    if isinstance(v, dict):
+        return {k: clean(x) for k, x in v.items() if x is not None}
+    if isinstance(v, list):
+        return [clean(x) for x in v]
+    return v
+
+# The draft read does not carry these internal ids (null in the draft on every email checked).
+DRAFT_ONLY_GAPS = ("allEmailCampaignIds", "emailCampaignGroupId", "primaryEmailCampaignId")
+
 def diff_keys(a, b, ignore=()):
+    a, b = clean(a), clean(b)
     keys = (set(a) | set(b)) - VOLATILE - set(ignore)
     return sorted(k for k in keys if a.get(k) != b.get(k))
 
@@ -98,11 +110,11 @@ def main():
     print("GET draft:", s, "(path " + base + ")" if s == 200 else show(draft))
     if s != 200 or not isinstance(draft, dict):
         sys.exit("Could not read the draft. Nothing changed.")
-    d = diff_keys(live, draft)
+    d = diff_keys(live, draft, ignore=DRAFT_ONLY_GAPS)
     print("Fields where draft differs from live:", d if d else "none (no pending edits)")
     if cmd == "check":
         for k in d:
-            for path, x, y in leaf_diffs(live.get(k), draft.get(k), k):
+            for path, x, y in leaf_diffs(clean(live.get(k)), clean(draft.get(k)), k):
                 print(f"  {path}\n    live : {short(x)}\n    draft: {short(y)}")
         return
     new = a[3]
@@ -121,7 +133,7 @@ def main():
     if s != 200:
         sys.exit("Draft update failed. Nothing published.")
     s, d2, _ = call_either("GET", "/draft", eid)
-    other = diff_keys(live, d2, ignore=("from",)) if isinstance(d2, dict) else ["unreadable"]
+    other = diff_keys(live, d2, ignore=("from",) + DRAFT_ONLY_GAPS) if isinstance(d2, dict) else ["unreadable"]
     rt = (d2.get("from") or {}).get("replyTo") if isinstance(d2, dict) else None
     print("Draft replyTo:", rt, "| other fields differing from live:", other if other else "none")
     if rt != new or other:
