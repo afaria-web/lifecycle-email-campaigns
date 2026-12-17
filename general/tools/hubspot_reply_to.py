@@ -55,6 +55,25 @@ def diff_keys(a, b, ignore=()):
     keys = (set(a) | set(b)) - VOLATILE - set(ignore)
     return sorted(k for k in keys if a.get(k) != b.get(k))
 
+def short(v):
+    t = json.dumps(v) if not isinstance(v, str) else v
+    return t if len(t) <= 140 else t[:140] + "..."
+
+def leaf_diffs(a, b, path, out=None, limit=25):
+    """List the paths where two JSON values differ (at most `limit`)."""
+    out = [] if out is None else out
+    if len(out) >= limit:
+        return out
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            leaf_diffs(a.get(k), b.get(k), f"{path}.{k}", out, limit)
+    elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        for i, (x, y) in enumerate(zip(a, b)):
+            leaf_diffs(x, y, f"{path}[{i}]", out, limit)
+    elif a != b:
+        out.append((path, a, b))
+    return out
+
 def get_live(eid):
     s, r = call("GET", f"{V3}/{eid}")
     if s != 200 or not isinstance(r, dict):
@@ -82,6 +101,9 @@ def main():
     d = diff_keys(live, draft)
     print("Fields where draft differs from live:", d if d else "none (no pending edits)")
     if cmd == "check":
+        for k in d:
+            for path, x, y in leaf_diffs(live.get(k), draft.get(k), k):
+                print(f"  {path}\n    live : {short(x)}\n    draft: {short(y)}")
         return
     new = a[3]
     if d:
