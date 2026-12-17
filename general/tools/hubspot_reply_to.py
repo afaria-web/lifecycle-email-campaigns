@@ -119,7 +119,12 @@ def main():
         return
     new = a[3]
     if d:
-        sys.exit("STOP: a draft with other edits exists. Publishing would push them live. Nothing changed.")
+        # Allowed: a leftover draft from an earlier run that holds only our intended reply-to.
+        lf, df = clean(live.get("from") or {}), clean(draft.get("from") or {})
+        lf.pop("replyTo", None); rt0 = df.pop("replyTo", None)
+        if d != ["from"] or lf != df or rt0 != new:
+            sys.exit("STOP: a draft with other edits exists. Publishing would push them live. Nothing changed.")
+        print("Draft holds only the intended reply-to (left from an earlier run). Continuing.")
     os.makedirs(os.path.expanduser("~/hubspot-reply-to-snapshots"), exist_ok=True)
     snap = os.path.expanduser(f"~/hubspot-reply-to-snapshots/{eid}-before.json")
     json.dump(live, open(snap, "w"), indent=1)
