@@ -147,7 +147,13 @@ Pending. Andrea's yes, quoted with date, goes here once the pull request is revi
 
 ## 4. Done
 
-Not done yet.
+Nothing changed in HubSpot yet.
+
+Connector test, 2026-12-17 (Andrea: "Try connector first"), `manage_marketing_email` UPDATE with `replyToEmail` = `talk-to-us@singlestore.com`, one record per state:
+- 615236201386 (FE FY27Q3 | Email | Personal Agents Hackathon in San Francisco 11.20 | Email 1 | Version B, state AUTOMATED_AB_VARIANT): rejected. Error: "Email 615236201386 cannot be modified because it is in state 'AUTOMATED_AB_VARIANT'. Only draft emails can be modified."
+- 615236139132 (FE FY27Q3 | Email | Personal Agents Hackathon in San Francisco 11.20 | Email 1, state AUTOMATED_AB): rejected. Error: "Email 615236139132 cannot be modified because it is in state 'AUTOMATED_AB'. Only draft emails can be modified."
+
+Read back after the first rejection: 615236201386 still shows `team@singlestore.com`. Both states are the only states among the 74 records, so the connector is expected to reject all 74. Not verified for the other 72: no write was attempted on them.
 
 ## 5. Verified
 
