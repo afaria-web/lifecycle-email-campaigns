@@ -94,12 +94,19 @@ def get_live(eid):
 
 def main():
     a = sys.argv
-    if len(a) < 3 or a[1] not in ("get", "check", "set", "publish-set"):
+    if len(a) < 3 or a[1] not in ("get", "check", "set", "publish-set", "dump"):
         sys.exit(__doc__)
     cmd, eid = a[1], a[2]
     live = get_live(eid)
     print("LIVE:", show(summary(live)))
     if cmd == "get":
+        return
+    if cmd == "dump":
+        base = os.path.expanduser(f"~/hubspot-reply-to-snapshots/{eid}")
+        json.dump(live, open(base + "-live-now.json", "w"), indent=1)
+        s, dr, _ = call_either("GET", "/draft", eid)
+        json.dump(dr, open(base + "-draft-now.json", "w"), indent=1)
+        print("Saved", base + "-live-now.json and -draft-now.json (draft status", s, ")")
         return
     if cmd == "set":
         frm = dict(live.get("from") or {}); frm["replyTo"] = a[3]
